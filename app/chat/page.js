@@ -8,6 +8,7 @@ import UsersLoadingSkeleton from '../components/sideBarSkeleton/page'
 import AiAssistantOptions from '../components/AIToggler/AiAssistantOptions'
 import EnableNotifications from '../components/Enablenotifications'
 import NotificationPermissionPrompt from '../components/NotificationPermissionPrompt/page'
+import { useSocket } from '../lib/socketContext'
 const Page = () => {
   // const chatters = [];
   const [chattersLoading, setChattersLoading] = useState(true)
@@ -19,6 +20,8 @@ const Page = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [myChatters, setMyChatters] = useState([])
   const [aiChatOpen, setAiChatOpen] = useState(false);
+
+  const { newMessageIds } = useSocket();
 
 
   useEffect(() => {
@@ -363,6 +366,7 @@ const Page = () => {
                 <div className="flex flex-col gap-2 px-2">
                   {myChatters.map((chatterArr, index) => {
                     const chatter = chatterArr[0]; // Each item is an array with one participant
+                    const hasNewMessage = newMessageIds.has(chatter._id); // match your actual "other user" field name
                     if (!chatter) return null;
 
                     return (
@@ -371,7 +375,7 @@ const Page = () => {
                         className={`flex items-center gap-3 px-4 py-3  cursor-pointer rounded-full border transition-all duration-200 group
 bg-zinc-800/50 hover:bg-zinc-700/60 border-zinc-700/40 hover:border-yellow-400/40                          }`}
                         onClick={() => {
-                          console.log("Selected:", chatter._id)
+                          // console.log("Selected:", chatter._id)
                           router.push(`/chat/${chatter._id}`)
                         }}
                       >
@@ -400,6 +404,9 @@ bg-zinc-800/50 hover:bg-zinc-700/60 border-zinc-700/40 hover:border-yellow-400/4
                             {chatter.userName || ""}
                           </span>
                         </div>
+                        {hasNewMessage && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 shrink-0" />
+                        )}
                       </div>
                     );
                   })}

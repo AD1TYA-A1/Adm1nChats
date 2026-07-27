@@ -57,13 +57,15 @@ export async function POST(req) {
         cookieStore.set('token', token, {
             httpOnly: true,    // JS can't access it (more secure)
             secure: false,     // set true in production
-            // OPTION A: Remove maxAge entirely to make it a session cookie
-            // OPTION B: Set a 10-year maxAge so they stay logged in even if they close the browser:
             // maxAge: 60 * 60 * 24 * 365 * 10
             path: '/',
         });
+        
 
-
+        
+        
+        // OPTION A: Remove maxAge entirely to make it a session cookie
+        // OPTION B: Set a 10-year maxAge so they stay logged in even if they close the browser:
         return NextResponse.json({ success: true, message: "User Registered successfully! 🎉" }, { status: 201 })
         // The HTTP status code 201 created is a  SUCCESS REQUEST indicating that a request was fulfilled and resulted in the creation of one or more new resources
         // return NextResponse.json({ success: false, message: "Cannot Register User" }, { status: 200 })

@@ -1,16 +1,28 @@
 "use client"
 import axios from 'axios'
 import React from 'react'
+import { useParams } from "next/navigation";
 // import { error } from 'three'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { usePathname } from 'next/navigation'
-import socket from '@/app/lib/socket'
+import { useSocket } from '@/app/lib/socketContext'
 import ChatLoadingSkeleton from '@/app/components/Chatskeleton/page'
 import UsersLoadingSkeleton from '@/app/components/sideBarSkeleton/page'
 import AiAssistantOptions from '@/app/components/AIToggler/AiAssistantOptions'
 
 const Page = () => {
+    const { socket, setConversations, setNewMessageIds, newMessageIds } = useSocket();
+    const [conversationId, setConversationId] = useState(null);
+    const { id: activeRoomId } = useParams();
+    const { setActiveChatUserId } = useSocket(); // add to your existing destructure
+
+    useEffect(() => {
+        setActiveChatUserId(activeRoomId);
+        return () => setActiveChatUserId(null);
+    }, [activeRoomId]);
+
+    // console.log(activeRoomId);
 
     // const formattedDate = `${yyyy}-${mm}-${dd}`;
     // console.log(formattedDate);
@@ -54,7 +66,38 @@ const Page = () => {
         }
     }, [myChats])
 
+    useEffect(() => {
+        if (!socket || !activeRoomId) return;
 
+        socket.emit("join_room", conversationId);
+        socket.emit("mark_read", { room: conversationId, userId: user?._id });
+
+        // ✅ clear the "new message" dot for this conversation
+        setNewMessageIds(prev => {
+            const updated = new Set(prev);
+            updated.delete(activeRoomId); // activeRoomId === chatter._id, matches how the dot is keyed
+            return updated;
+        });
+
+        setConversations(prev =>
+            prev.map(c => c.roomId === activeRoomId ? { ...c, unreadCount: 0 } : c)
+        );
+    }, [activeRoomId, conversationId]);
+
+
+    function MessageStatusIcon({ status }) {
+        return status === "read"  ? (
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M1 8.5L4.5 12L10.5 4" stroke="#53BDEB" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M5.5 8.5L9 12L15 4" stroke="#53BDEB" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        ) : (
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M1 8.5L4.5 12L10.5 4" stroke="#9CA3AF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M5.5 8.5L9 12L15 4" stroke="#9CA3AF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        );
+    }
 
     function getUser() {
         let data = JSON.stringify({
@@ -73,9 +116,9 @@ const Page = () => {
 
         axios.request(config)
             .then((response) => {
-                console.log(response);
+                // console.log(response);
 
-                console.log(response.data.user);
+                // console.log(response.data.user);
                 // console.log(response.data.user[0].avatarUrl
                 // );
 
@@ -96,11 +139,21 @@ const Page = () => {
                 // Fetch conversations — no body needed, auth via cookie/token
                 axios.get('/api/chats/conversation')
                     .then((response) => {
+                        // console.log(response.data)
+                        // after you get the response with `data.conversations`:
+                        const matchedConversation = response.data.conversations.find(convo =>
+                            convo.participants.includes(activeRoomId)
+                        );
+
+                        if (matchedConversation) {
+                            // console.log("matchedConversation:", matchedConversation)
+                            setConversationId(matchedConversation._id);
+                        }
 
                         const chattersID = [];
 
                         response.data.conversations.forEach(e => {
-                            console.log(e);
+                            // console.log(e);
 
                             e.participants.forEach(participant => {
                                 // console.log("participant: ", participant);
@@ -178,7 +231,7 @@ const Page = () => {
                     });
             })
             .catch((err) => {
-                const status = error.response?.status;
+                const status = err.response?.status;
                 if (status === 401)
                     router.push("/logIn");
 
@@ -209,7 +262,7 @@ const Page = () => {
 
         axios.request(config)
             .then((response) => {
-                console.log(response);
+                // console.log(response);
 
                 if (response.data.conversation != null) {
                     setlaodingChats(false)
@@ -236,7 +289,7 @@ const Page = () => {
 
                     axios.request(config)
                         .then((response) => {
-                            console.log(response.data);
+                            // console.log(response.data);
                             if (response.data.success) {
                                 setMoreMessagesPresentOrNot(true)
                                 let chats = response.data.chats.reverse()
@@ -350,11 +403,11 @@ const Page = () => {
     const today = new Date()
     // console.log(today);
 
-    const yyyy = today.getFullYear();                  // 2026
-    const mm = String(today.getMonth() + 1).padStart(2, '0'); // Months are 0-11, pads to "06"
-    const dd = String(today.getDate()).padStart(2, '0');    // Pads to "14"
+    // const yyyy = today.getFullYear();                  // 2026
+    // const mm = String(today.getMonth() + 1).padStart(2, '0'); // Months are 0-11, pads to "06"
+    // const dd = String(today.getDate()).padStart(2, '0');    // Pads to "14"
 
-    const lastDocDate = useRef("")
+    // const lastDocDate = useRef("")
 
 
     function relativeDates(date) {
@@ -449,13 +502,14 @@ const Page = () => {
 
 
     useEffect(() => {
+        if (!socket) return;
         if (roomId) {
             socket.emit("join_room", roomId);
-            console.log("Joined room:", roomId);
+            // console.log("Joined room:", roomId);
         }
         // ✅ Rejoin room after reconnection
         socket.on("connect", () => {
-            console.log("Reconnected! Rejoining room...");
+            // console.log("Reconnected! Rejoining room...");
             if (roomId) socket.emit("join_room", roomId);
         });
 
@@ -467,26 +521,36 @@ const Page = () => {
 
     // ✅ Socket listener - runs ONCE only
     useEffect(() => {
+        if (!socket) return; // ← add this
         socket.on("receive_message", (data) => {
-            console.log("🔥 RECEIVED:", data);
-            setMyChats((prev) => [...prev, {
-                ...data,
-                _id: Date.now().toString()
-            }]);
-        });
+            // console.log("New NOtoifcation ✨", data);
 
+            if (data.room === conversationId) {
+                // ✅ Only append if it belongs to the currently open conversation
+                setMyChats((prev) => [...prev, data]);
+            } else {
+                // It's for a different conversation — bump that conversation's unread count instead
+                setConversations((prev) =>
+                    prev.map((c) =>
+                        c.roomId === data.room
+                            ? { ...c, unreadCount: (c.unreadCount || 0) + 1 }
+                            : c
+                    )
+                );
+            }
+        });
         return () => {
             socket.off("receive_message");
         };
-    }, []); // ✅ empty array - register once
+    }, [socket, conversationId]); // ✅ empty array - register once
     useEffect(() => {
 
 
         getUser()
         getMeAndMyConversation()
         getMyConversationWithUser(false)
-        if (socket.connected) {
-            console.log("Socket Connected with ID: ", socket.id);
+        if (socket?.connected) {
+            // console.log("Socket Connected with ID: ", socket.id);
 
         }
         // // ✅ Listen for incoming messages from other users
@@ -500,7 +564,7 @@ const Page = () => {
         //     console.log("connected:", socket.id); // ✅ will now show ID
         // });
 
-        socket.on("disconnect", () => {
+        socket?.on("disconnect", () => {
             console.log("disconnected");
         });
 
@@ -513,6 +577,45 @@ const Page = () => {
 
 
     }, [])
+    useEffect(() => {
+        if (!socket || !conversationId) return;
+
+        socket.on("receive_message", (data) => {
+            if (data.room === conversationId) {
+                setMyChats(prev => {
+                    const alreadyExists = prev.some(chat => chat._id === data._id);
+                    if (alreadyExists) return prev;
+                    return [...prev, data];
+                });
+                // ✅ chat is open and message is visible live — no dot needed
+                setNewMessageIds(prev => {
+                    const updated = new Set(prev);
+                    updated.delete(activeRoomId);
+                    return updated;
+                });
+            } else {
+                setConversations(prev =>
+                    prev.map(c => c.roomId === data.room ? { ...c, unreadCount: (c.unreadCount || 0) + 1 } : c)
+                );
+            }
+        });
+
+        socket.on("messages_read", ({ room, readBy }) => {
+            if (room !== conversationId) return;
+            setMyChats(prev =>
+                prev.map(chat =>
+                    chat.sender === user?.userId && chat.status !== "read"
+                        ? { ...chat, status: "read" }
+                        : chat
+                )
+            );
+        });
+
+        return () => {
+            socket.off("receive_message");
+            socket.off("messages_read");
+        };
+    }, [socket, conversationId, user]);
 
 
 
@@ -641,7 +744,7 @@ const Page = () => {
         // console.log(inputRef.current.value);
         if (inputRef.current.value.trim() === "") return;
 
-        console.log("Sending message");
+        // console.log("Sending message");
         // console.log("Your message", inputRef.current.value);
         const senderID = userToChatWith
         // Creating an API that will create a collection named conversation store a objectID (unique), I will use it as conversationID in my backEnd, and an array of participants containing [user1ID, user2ID]
@@ -694,26 +797,28 @@ const Page = () => {
                     message: myMessage,
                     socketSender: socket.id,  // who sent it
                     sender: user._id,
-                    room: activeRoomId,
+                    receiverId: activeRoomId,
+                    room: conversationId,
+                    status: "delivered",
                     date: new Date().toISOString()
                     // → "2026-06-16T07:27:37.455Z"
                 };
-                console.log(msgData);
+                // console.log(msgData);
 
                 // ✅ Add to own messages list immediately
                 // setMessages((prev) => [...prev, { ...msgData, self: true }]);
-
+                // console.log("About to emit send_message with:", msgData); // ← add this
                 // ✅ Emit to server
                 socket.emit("send_message", msgData);
 
-                console.log("Setting My chats");
+                // console.log("Setting My chats");
 
                 const date = new Date()
                 setMyChats((prev) => [...prev, { ...msgData, _id: date.toLocaleTimeString() }])
                 // console.log(date);
 
 
-                console.log("Setted My chats");
+                // console.log("Setted My chats");
 
                 // 🔧 FIX: flip the UI over from "no conversation / start a
                 // conversation" to the real chat view now that a conversation
@@ -844,6 +949,7 @@ const Page = () => {
                                     {myChatters.map((chatterArr, index) => {
                                         const chatter = chatterArr[0]; // Each item is an array with one participant
                                         if (!chatter) return null;
+                                        const hasNewMessage = newMessageIds.has(chatter._id);
 
                                         return (
                                             <div
@@ -855,7 +961,7 @@ const Page = () => {
                                                         : "bg-zinc-800/50 hover:bg-zinc-700/60 border-zinc-700/40 hover:border-yellow-400/40"
                                                     }`}
                                                 onClick={() => {
-                                                    console.log("Selected:", chatter._id)
+                                                    // console.log("Selected:", chatter._id)
                                                     router.push(`/chat/${chatter._id}`)
                                                 }}
                                             >
@@ -884,6 +990,10 @@ const Page = () => {
                                                         {chatter.userName || ""}
                                                     </span>
                                                 </div>
+                                                {/* New message dot — add this block */}
+                                                {hasNewMessage && (
+                                                    <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 shrink-0" />
+                                                )}
                                             </div>
                                         );
                                     })}
@@ -1077,30 +1187,31 @@ const Page = () => {
                                     date = chat.date.split("T")[0]
                                     // console.log(date);
                                     const showSeperator = date !== lastDate;
-                                    const seperator = showSeperator ? relativeDates(date) : null;
+                                    const separator = showSeperator ? relativeDates(date) : null;
                                     lastDate = date; // update for next iteration
 
                                     const isMe = chat.sender === user._id; // or however you store logged-in user id
+                                    // console.log(chat);
+                                    // console.log(chat);
+
                                     return (
-                                        <React.Fragment key={chat._id}>                                            {seperator != null && (
-                                            <div className="seperator">
-                                                <div className="flex items-center gap-3 my-4 px-2">
-                                                    <div className="flex-1 h-px bg-neutral-700" />
-                                                    <span className="text-xs text-neutral-500 bg-neutral-900 px-3 py-0.5 rounded-full border border-neutral-700 whitespace-nowrap tracking-wide">
-                                                        {seperator}
-                                                    </span>
-                                                    <div className="flex-1 h-px bg-neutral-700" />
-                                                </div>
+                                        <React.Fragment key={chat._id ? `${chat._id}` : `${chat.sender}-${chat.date}`}>                                                                                {separator != null && (
+                                            <div className="flex items-center gap-3 my-4 px-2">
+                                                <div className="flex-1 h-px bg-neutral-700" />
+                                                <span className="text-xs text-neutral-500 bg-neutral-900 px-3 py-0.5 rounded-full border border-neutral-700 whitespace-nowrap tracking-wide">
+                                                    {separator}
+                                                </span>
+                                                <div className="flex-1 h-px bg-neutral-700" />
                                             </div>
                                         )}
-                                            <div
-                                                key={chat._id}
-                                                className={`flex items-end gap-2 max-w-[70%] ${isMe ? "self-end flex-row-reverse" : ""}`}
-                                            >
+
+                                            <div className={`flex items-end gap-2 max-w-[70%] ${isMe ? "self-end flex-row-reverse" : ""}`}>
                                                 {/* Avatar */}
                                                 {!isMe && (
-                                                    <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0"
-                                                        style={{ background: selectedUser[0].avatarColor }}>
+                                                    <div
+                                                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0"
+                                                        style={{ background: selectedUser[0].avatarColor }}
+                                                    >
                                                         {selectedUser[0]?.emoji || "✨"}
                                                     </div>
                                                 )}
@@ -1113,32 +1224,19 @@ const Page = () => {
                                                     <p className={`${isMe ? "text-amber-100" : "text-white/80"} text-sm break-words overflow-wrap-anywhere`}>
                                                         {chat.message}
                                                     </p>
-                                                    <div className={` ${isMe ? "items-end" : " items-start"} text-xs 
-                                                       flex flex-col font-light break-words overflow-wrap-anywhere text-stone-400/70`}>
 
-
-                                                        {chat.date ? (
-                                                            (() => {
-                                                                const chatTime = yourTimeStap(chat.date)
-                                                                return <span>
-                                                                    {chatTime.hour}:{chatTime.minutes} {chatTime.meridiem}
-                                                                </span>
-
-                                                            })()
-
-                                                        )
-                                                            :
-                                                            (`${chat._id.slice(0, 5)} ${chat._id.split(" ")[1]}`)
-                                                        }
-
-
-
-
-
-
+                                                    <div className="flex items-center justify-end gap-1 mt-1 text-xs font-light text-stone-400/70">
+                                                        <span className="text-[11px] text-yellow-100/70">
+                                                            {chat.date
+                                                                ? (() => {
+                                                                    const chatTime = yourTimeStap(chat.date);
+                                                                    return `${chatTime.hour}:${chatTime.minutes} ${chatTime.meridiem}`;
+                                                                })()
+                                                                : "Sending..."}
+                                                        </span>
+                                                        {isMe && <MessageStatusIcon status={chat.status} />}
                                                     </div>
                                                 </div>
-                                                <div ref={messagesEndRef} /> {/* ✅ scroll target */}
                                             </div>
                                         </React.Fragment>
 
@@ -1189,8 +1287,8 @@ const Page = () => {
                     )}
 
 
-                </main>
-            </div>
+                </main >
+            </div >
         </>
     )
 }

@@ -15,7 +15,7 @@ export async function POST(req) {
             { $set: { password: body.newPassword } },
             { returnDocument: 'after' } // Crucial: Returns the updated user document
         )
-        console.log(findAccount);
+        // console.log(findAccount);
 
 
 

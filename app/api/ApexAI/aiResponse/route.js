@@ -14,6 +14,22 @@ import { cookies } from "next/headers";
 
 const groq = new Groq();
 export async function POST(req) {
+
+    const cookieStore = await cookies()
+    const token = cookieStore.get('token')?.value
+    let decoded;
+    try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (jwtError) {
+        cookies().delete("token");
+        if (jwtError.name === "TokenExpiredError") {
+            return NextResponse.json({ message: "Token expired" }, { status: 401 });
+        }
+        return NextResponse.json({ message: "Invalid token" }, { status: 401 });
+    } if (!token) {
+        return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json()
     const oldChats = body.oldChats
     // const oldChats = Array.isArray(body.oldChats) ? body.oldChats : []
@@ -81,9 +97,9 @@ STRICT RULES:
         });
 
         const result = completion.choices[0]?.message?.content
-        console.log(result.split("</think>")[1].trim());
+        // console.log(result.split("</think>")[1].trim());
         // console.log(result.split("</think>")[1]);
-        return NextResponse.json({ success: true, result:result.split("</think>")[1].trim() })
+        return NextResponse.json({ success: true, result: result.split("</think>")[1].trim() })
 
 
     } catch (error) {
