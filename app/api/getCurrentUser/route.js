@@ -11,7 +11,8 @@ export async function GET() {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     return Response.json({ user: decoded });
-  } catch {
+  } catch (e) {
+    console.log(e)
     return Response.json({ user: null }, { status: 401 });
   }
 }

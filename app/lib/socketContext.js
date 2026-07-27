@@ -10,36 +10,45 @@ export function SocketProvider({ children, userId }) {
   const [conversations, setConversations] = useState([]);
   const [newMessageIds, setNewMessageIds] = useState(new Set());
   const activeChatUserIdRef = useRef(null); // ✅ new
-
+  // const [cookie, setCookie] = useState("")
   const setActiveChatUserId = (id) => {
     activeChatUserIdRef.current = id;
   };
-
   useEffect(() => {
     if (!userId) return;
 
-    const newSocket = io("https://websockets-so33.onrender.com", {
-      reconnection: true,
-      reconnectionDelay: 1000,
-      transports: ["websocket"],
-      withCredentials: true,
-    });
+    let newSocket;
 
-    newSocket.on("connect", () => console.log("Connected:", newSocket.id));
+    const setup = async () => {
+      const res = await fetch('/api/auth/socket-token', { credentials: 'include' });
+      const { token } = await res.json();
 
-    newSocket.on("new_message_notification", (data) => {
-      setConversations(prev =>
-        prev.map(c => c.roomId === data.room ? { ...c, unreadCount: (c.unreadCount || 0) + 1 } : c)
-      );
+      newSocket = io("https://websockets-so33.onrender.com", {
+        reconnection: true,
+        reconnectionDelay: 1000,
+        transports: ["websocket"],
+        withCredentials: true,
+        auth: { token }
+      });
 
-      // ✅ skip flagging if this sender's chat is the one currently open
-      if (data.from === activeChatUserIdRef.current) return;
+      newSocket.on("connect", () => console.log("Connected:", newSocket.id));
 
-      setNewMessageIds(prev => new Set(prev).add(data.from));
-    });
+      newSocket.on("new_message_notification", (data) => {
+        setConversations(prev =>
+          prev.map(c => c.roomId === data.room ? { ...c, unreadCount: (c.unreadCount || 0) + 1 } : c)
+        );
 
-    setSocket(newSocket);
-    return () => newSocket.disconnect();
+        if (data.from === activeChatUserIdRef.current) return;
+
+        setNewMessageIds(prev => new Set(prev).add(data.from));
+      });
+
+      setSocket(newSocket);
+    };
+
+    setup();
+
+    return () => newSocket?.disconnect();
   }, [userId]);
 
   useEffect(() => {
