@@ -18,7 +18,7 @@ export function SocketProvider({ children, userId }) {
   useEffect(() => {
     if (!userId) return;
 
-    const newSocket = io("http://localhost:5000", {
+    const newSocket = io("https://websockets-so33.onrender.com", {
       reconnection: true,
       reconnectionDelay: 1000,
       transports: ["websocket"],
