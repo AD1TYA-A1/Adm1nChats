@@ -23,7 +23,7 @@ export function SocketProvider({ children, userId }) {
       const res = await fetch('/api/auth/socket-token', { credentials: 'include' });
       const { token } = await res.json();
 
-      newSocket = io("https://websockets-so33.onrender.com", {
+      newSocket = io("https://admin-chats5ocket.vercel.app/", {
         reconnection: true,
         reconnectionDelay: 1000,
         transports: ["websocket"],
