@@ -127,6 +127,8 @@ export default function AIAssistProfessional() {
 
   const [gettingResponceFromApex, setGettingResponceFromApex] = useState(false)
 
+  const [messageLimitCounter, setMessageLimitCounter] = useState(0)
+
   // Handles auto-resizing logic
   const autoResize = () => {
     const textarea = textareaRef.current;
@@ -656,8 +658,15 @@ export default function AIAssistProfessional() {
                             <path d="M3.478 2.404a.75.75 0 00-.926.941l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.404z" />
                           </svg>
                         </button>
-                      </div>
 
+                      </div>
+                      {/* Clean Counter */}
+                      <div className="absolute right-3 bottom-3 flex items-center gap-2">
+                        <span className="text-xs font-medium text-zinc-400 bg-zinc-800 px-2.5 py-1 rounded-full border border-zinc-700/50">
+                          {messageLimitCounter}/10  
+                        </span>
+                        {/* Send Button */}
+                      </div>
                       <p className="text-center text-[10.5px] text-zinc-700 mt-2">
                         Professional Mode · Formal · Goal-Oriented · Structured
                       </p>

@@ -45,8 +45,11 @@ export async function POST(req) {
             const result = await db.collection("conversationsWithAPEX").insertOne({
                 user: new ObjectId(decoded.userId),
                 lastMessage: body.lastMessage,
+                limit:10,
                 createdAt: new Date(),
             }, { returnDocument: "after" });
+
+            
 
 
             conversation = {
